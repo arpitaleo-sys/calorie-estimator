@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calorie Estimator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e8eaf0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 80px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: #8b92a5;
+      font-size: 0.9rem;
+      margin-bottom: 36px;
+    }
+
+    .card {
+      background: #1a1d27;
+      border: 1px solid #2a2e3e;
+      border-radius: 16px;
+      padding: 28px;
+      width: 100%;
+      max-width: 640px;
+    }
+
+    /* Tab switcher */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: #0f1117;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #8b92a5;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab.active {
+      background: #2a2e3e;
+      color: #e8eaf0;
+    }
+
+    /* Input panels */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      background: #0f1117;
+      border: 1px solid #2a2e3e;
+      border-radius: 10px;
+      color: #e8eaf0;
+      font-size: 0.9rem;
+      padding: 12px 14px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    textarea:focus, input[type="text"]:focus {
+      border-color: #5b6af0;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: #0f1117;
+      border: 1px solid #2a2e3e;
+      border-radius: 10px;
+      color: #e8eaf0;
+      font-size: 0.9rem;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]::placeholder, textarea::placeholder {
+      color: #4a5068;
+    }
+
+    /* Drop zone */
+    .dropzone {
+      border: 2px dashed #2a2e3e;
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    .dropzone.dragover {
+      border-color: #5b6af0;
+      background: rgba(91, 106, 240, 0.06);
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .dropzone-icon { font-size: 2rem; margin-bottom: 10px; }
+    .dropzone-label { color: #8b92a5; font-size: 0.88rem; }
+    .dropzone-label span { color: #5b6af0; }
+
+    .file-preview {
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: #5b6af0;
+    }
+
+    /* Analyze button */
+    .btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      background: #5b6af0;
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .btn:hover { background: #4a58e0; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Spinner */
+    .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Results */
+    #results { width: 100%; max-width: 640px; margin-top: 24px; }
+
+    .totals-bar {
+      background: #1a1d27;
+      border: 1px solid #2a2e3e;
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .macro {
+      text-align: center;
+    }
+
+    .macro-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .macro-label {
+      font-size: 0.75rem;
+      color: #8b92a5;
+      margin-top: 2px;
+    }
+
+    .macro.calories .macro-value { color: #f0856e; }
+    .macro.protein .macro-value  { color: #5b9ef0; }
+    .macro.carbs .macro-value    { color: #f0c46e; }
+    .macro.fat .macro-value      { color: #6ef0a8; }
+    .macro.fiber .macro-value    { color: #c46ef0; }
+
+    .foods-card {
+      background: #1a1d27;
+      border: 1px solid #2a2e3e;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .foods-header {
+      padding: 14px 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #8b92a5;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-bottom: 1px solid #2a2e3e;
+      display: grid;
+      grid-template-columns: 1fr 60px 64px 60px 50px 55px;
+      gap: 8px;
+    }
+
+    .foods-header span, .food-row span { text-align: right; }
+    .foods-header span:first-child, .food-row span:first-child { text-align: left; }
+
+    .food-row {
+      padding: 13px 20px;
+      font-size: 0.87rem;
+      display: grid;
+      grid-template-columns: 1fr 60px 64px 60px 50px 55px;
+      gap: 8px;
+      border-bottom: 1px solid #2a2e3e;
+      transition: background 0.1s;
+    }
+
+    .usda-badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: #6ef0a8;
+      border: 1px solid rgba(110, 240, 168, 0.3);
+      border-radius: 4px;
+      padding: 1px 5px;
+      margin-top: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    .food-row:last-child { border-bottom: none; }
+    .food-row:hover { background: rgba(255,255,255,0.02); }
+
+    .food-name { font-weight: 500; }
+    .food-qty { color: #8b92a5; font-size: 0.8rem; margin-top: 2px; }
+
+    .export-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+
+    .btn-export {
+      padding: 8px 16px;
+      border: 1px solid #2a2e3e;
+      border-radius: 8px;
+      background: transparent;
+      color: #8b92a5;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .btn-export:hover { border-color: #5b6af0; color: #e8eaf0; }
+
+    .notes-box {
+      margin-top: 12px;
+      padding: 12px 16px;
+      background: rgba(91, 106, 240, 0.08);
+      border: 1px solid rgba(91, 106, 240, 0.2);
+      border-radius: 10px;
+      font-size: 0.82rem;
+      color: #8b92a5;
+    }
+
+    .error-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: rgba(240, 100, 100, 0.08);
+      border: 1px solid rgba(240, 100, 100, 0.25);
+      border-radius: 10px;
+      font-size: 0.87rem;
+      color: #f08080;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Calorie Estimator</h1>
+  <p class="subtitle">Paste text, a URL, or upload a photo, screenshot, or video</p>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" data-tab="text">Text</button>
+      <button class="tab" data-tab="url">URL</button>
+      <button class="tab" data-tab="file">File</button>
+    </div>
+
+    <!-- Text panel -->
+    <div class="panel active" id="panel-text">
+      <textarea id="text-input" placeholder="e.g. 2 scrambled eggs, 1 slice of sourdough toast with butter, black coffee"></textarea>
+    </div>
+
+    <!-- URL panel -->
+    <div class="panel" id="panel-url">
+      <input type="text" id="url-input" placeholder="Recipe blog, Instagram reel, or TikTok URL" />
+    </div>
+
+    <!-- File panel -->
+    <div class="panel" id="panel-file">
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="file-input" accept="image/*,video/*" />
+        <div class="dropzone-icon">📎</div>
+        <div class="dropzone-label">Drop a photo, screenshot, or video — or <span>browse</span></div>
+        <div class="file-preview" id="file-preview"></div>
+      </div>
+    </div>
+
+    <button class="btn" id="analyze-btn" onclick="analyze()">
+      <span id="btn-text">Analyze</span>
+      <div class="spinner" id="spinner"></div>
+    </button>
+  </div>
+
+  <div id="results"></div>
+
+  <script>
+    let activeTab = "text";
+    let lastResult = null;
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        tab.classList.add("active");
+        activeTab = tab.dataset.tab;
+        document.getElementById(`panel-${activeTab}`).classList.add("active");
+      });
+    });
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+    const filePreview = document.getElementById("file-preview");
+
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files[0]) {
+        fileInput.files = e.dataTransfer.files;
+        filePreview.textContent = e.dataTransfer.files[0].name;
+      }
+    });
+    fileInput.addEventListener("change", () => {
+      filePreview.textContent = fileInput.files[0]?.name || "";
+    });
+
+    async function analyze() {
+      const btn = document.getElementById("analyze-btn");
+      const btnText = document.getElementById("btn-text");
+      const spinner = document.getElementById("spinner");
+      const resultsEl = document.getElementById("results");
+
+      const formData = new FormData();
+
+      if (activeTab === "text") {
+        const t = document.getElementById("text-input").value.trim();
+        if (!t) return;
+        formData.append("text", t);
+      } else if (activeTab === "url") {
+        const u = document.getElementById("url-input").value.trim();
+        if (!u) return;
+        formData.append("url", u);
+      } else {
+        const f = fileInput.files[0];
+        if (!f) return;
+        formData.append("file", f);
+      }
+
+      btn.disabled = true;
+      btnText.style.display = "none";
+      spinner.style.display = "block";
+      resultsEl.innerHTML = "";
+
+      try {
+        const resp = await fetch("/analyze", { method: "POST", body: formData });
+        const data = await resp.json();
+
+        if (!resp.ok) {
+          resultsEl.innerHTML = `<div class="error-box">${data.detail || "Something went wrong."}</div>`;
+          return;
+        }
+
+        lastResult = data;
+        renderResults(data);
+      } catch (e) {
+        resultsEl.innerHTML = `<div class="error-box">Could not reach the server. Is the backend running?</div>`;
+      } finally {
+        btn.disabled = false;
+        btnText.style.display = "inline";
+        spinner.style.display = "none";
+      }
+    }
+
+    function exportCSV() {
+      if (!lastResult) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const headers = [
+        "Date", "Category", "Exercise Name", "Minutes", "Calories Burned",
+        "Food Name", "Amount", "Unit",
+        "Calories", "Protein (g)", "Carbohydrate (g)", "Fat (g)", "Fiber (g)"
+      ];
+      const rows = lastResult.foods.map(f => {
+        const [amount, ...unitParts] = (f.quantity || "1 serving").split(" ");
+        const unit = unitParts.join(" ") || "serving";
+        return [
+          today, "", "", "", "",
+          f.name, amount, unit,
+          f.calories, f.protein_g, f.carbs_g, f.fat_g, f.fiber_g
+        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
+      });
+
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `cronometer-${today}.csv`;
+      a.click();
+    }
+
+    function renderResults(data) {
+      const t = data.totals;
+      const foods = data.foods || [];
+
+      const rows = foods.map(f => `
+        <div class="food-row">
+          <span>
+            <div class="food-name">${esc(f.name)}</div>
+            <div class="food-qty">${esc(f.quantity)}${f.source === "USDA" ? ' <span class="usda-badge">USDA</span>' : ''}</div>
+          </span>
+          <span>${f.calories}</span>
+          <span>${f.protein_g}g</span>
+          <span>${f.carbs_g}g</span>
+          <span>${f.fat_g}g</span>
+          <span>${f.fiber_g}g</span>
+        </div>
+      `).join("");
+
+      document.getElementById("results").innerHTML = `
+        <div class="totals-bar">
+          <div class="macro calories">
+            <div class="macro-value">${t.calories}</div>
+            <div class="macro-label">Calories</div>
+          </div>
+          <div class="macro protein">
+            <div class="macro-value">${t.protein_g}g</div>
+            <div class="macro-label">Protein</div>
+          </div>
+          <div class="macro carbs">
+            <div class="macro-value">${t.carbs_g}g</div>
+            <div class="macro-label">Carbs</div>
+          </div>
+          <div class="macro fat">
+            <div class="macro-value">${t.fat_g}g</div>
+            <div class="macro-label">Fat</div>
+          </div>
+          <div class="macro fiber">
+            <div class="macro-value">${t.fiber_g}g</div>
+            <div class="macro-label">Fiber</div>
+          </div>
+        </div>
+        <div class="foods-card">
+          <div class="foods-header">
+            <span>Food</span><span>Cal</span><span>Protein</span><span>Carbs</span><span>Fat</span><span>Fiber</span>
+          </div>
+          ${rows}
+        </div>
+        ${data.notes ? `<div class="notes-box">Note: ${esc(data.notes)}</div>` : ""}
+        <div class="export-row">
+          <button class="btn-export" onclick="exportCSV()">Export to Cronometer CSV</button>
+        </div>
+      `;
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+  </script>
+</body>
+</html>

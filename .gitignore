@@ -1,0 +1,17 @@
+# environment
+backend/.env
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+backend/.venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db
